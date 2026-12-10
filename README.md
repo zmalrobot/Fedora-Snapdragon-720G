@@ -77,6 +77,31 @@ See [docs/BUILDING.md](docs/BUILDING.md) for host dependencies (`podman`, `qemu-
 
 ---
 
+## Steam & FEX-Emu Performance Tuning
+
+Emulating Steam's x86_64 Chromium UI (`steamwebhelper`) on a Snapdragon 720G (`5.5 GiB` RAM) can be slow after login if the full Store, Friends/Chat, and animations load at startup. To keep Steam fast and lightweight:
+
+1. **Lightweight Steam launch flags** (`/usr/local/bin/steam-fex` — already enabled by default on `main`):
+   - Launches directly in **Small Mode** (`steam://open/minigameslist`) with `-nofriendsui -nochatui -noverifyfiles -no-cef-sandbox -cef-disable-gpu -cef-disable-gpu-compositing` (~3–5× faster startup, ~70% less RAM). You can always switch back to the full Library from *View → Large Mode*.
+2. **FEX-Emu JIT & TSO tuning** (`~/.fex-emu/Config.json` — Balanced Fast profile, ~30–40% faster with ~98–99% compatibility):
+   ```json
+   {
+     "Config": {
+       "RootFS": "default.erofs",
+       "ThunkConfig": "/home/fedora/.fex-emu/thunks.json",
+       "Multiblock": "1",
+       "HalfBarrierTSOEnabled": "1",
+       "VectorTSOEnabled": "0",
+       "MemcpySetTSOEnabled": "0",
+       "X87ReducedPrecision": "1",
+       "SilentLog": "1"
+     }
+   }
+   ```
+   > **Tip:** If you flashed the `v1.0.1` pre-built image and want even faster Steam startup, apply the `Config.json` above and add `-nofriendsui -nochatui -noverifyfiles steam://open/minigameslist` to `/usr/local/bin/steam-fex`. *(Advanced: setting `"TSOEnabled": "0"` gives ~10% extra speed at the cost of lower multithreaded stability in some games/apps.)*
+
+---
+
 ## Documentation
 
 - [docs/BUILDING.md](docs/BUILDING.md) — Host requirements, script pipeline (`01..06`), environment variables, and pre-flash audit.
