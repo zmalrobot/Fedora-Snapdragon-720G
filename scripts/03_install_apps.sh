@@ -64,12 +64,13 @@ rm -rf "$DL/steam-extract"
 sudo tee "$ROOTFS/usr/local/bin/steam-fex" > /dev/null << 'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
+ulimit -c 0
 cd "$HOME"
 export PATH="/opt/steam-launcher/usr/bin:$PATH"
 export STEAMSCRIPT="/opt/steam-launcher/usr/bin/steam"
 export STEAM_DISABLE_GPU_SANDBOX=1
 export MESA_VK_WSI_PRESENT_MODE=mailbox
-exec FEXInterpreter /usr/bin/bash -c "exec /opt/steam-launcher/usr/bin/steam -no-cef-sandbox -cef-disable-gpu -cef-disable-gpu-compositing -nofriendsui -nochatui \"\$@\"" -- "$@"
+exec FEXInterpreter /usr/bin/bash -c "ulimit -c 0; exec /opt/steam-launcher/usr/bin/steam -no-cef-sandbox -cef-disable-gpu -cef-disable-gpu-compositing \"\$@\"" -- "$@"
 EOF
 sudo chmod +x "$ROOTFS/usr/local/bin/steam-fex"
 
