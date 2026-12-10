@@ -236,5 +236,17 @@ sudo tee "$USER_HOME/.config/kdeglobals" > /dev/null << 'EOF'
 AnimationDurationFactor=0.5
 EOF
 
+# GPU Benchmark (vkmark) desktop launcher
+sudo tee "$ROOTFS/usr/share/applications/vkmark-bench.desktop" > /dev/null << 'EOF'
+[Desktop Entry]
+Type=Application
+Name=GPU Benchmark (vkmark)
+Comment=Vulkan 3D GPU benchmark for Adreno 618 (Mesa Turnip)
+Exec=konsole --hold -e vkmark --winsys wayland
+Icon=video-display
+Categories=System;Monitor;Utility;
+Terminal=false
+EOF
+
 sudo chown -R 1000:1000 "$USER_HOME/.config" "$USER_HOME/.ssh"
 echo "=== [02] Rootfs setup complete ==="
