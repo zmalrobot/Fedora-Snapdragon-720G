@@ -77,28 +77,17 @@ See [docs/BUILDING.md](docs/BUILDING.md) for host dependencies (`podman`, `qemu-
 
 ---
 
-## Steam & FEX-Emu Performance Tuning
+## Steam & FEX-Emu Performance Tips
 
-Emulating Steam's x86_64 Chromium UI (`steamwebhelper`) on a Snapdragon 720G (`5.5 GiB` RAM) can be slow after login if the full Store, Friends/Chat, and animations load at startup. To keep Steam fast and lightweight:
+Emulating Steam's x86_64 Chromium UI (`steamwebhelper`) on a Snapdragon 720G (`5.5 GiB` RAM) takes ~30–60s on first launch and can feel heavy if Store/Friends/animations are enabled. Safe, verified optimizations:
 
-1. **Lightweight Steam launch flags** (`/usr/local/bin/steam-fex` — already enabled by default on `main`):
-   - Launches directly in **Small Mode** (`steam://open/minigameslist`) with `-nofriendsui -nochatui -noverifyfiles -no-cef-sandbox -cef-disable-gpu -cef-disable-gpu-compositing` (~3–5× faster startup, ~70% less RAM). You can always switch back to the full Library from *View → Large Mode*.
-2. **FEX-Emu JIT & TSO tuning** (`~/.fex-emu/Config.json` — Balanced Fast profile, ~30–40% faster with ~98–99% compatibility):
-   ```json
-   {
-     "Config": {
-       "RootFS": "default.erofs",
-       "ThunkConfig": "/home/fedora/.fex-emu/thunks.json",
-       "Multiblock": "1",
-       "HalfBarrierTSOEnabled": "1",
-       "VectorTSOEnabled": "0",
-       "MemcpySetTSOEnabled": "0",
-       "X87ReducedPrecision": "1",
-       "SilentLog": "1"
-     }
-   }
-   ```
-   > **Tip:** If you flashed the `v1.0.1` pre-built image and want even faster Steam startup, apply the `Config.json` above and add `-nofriendsui -nochatui -noverifyfiles steam://open/minigameslist` to `/usr/local/bin/steam-fex`. *(Advanced: setting `"TSOEnabled": "0"` gives ~10% extra speed at the cost of lower multithreaded stability in some games/apps.)*
+1. **Lightweight Steam launch flags** (`/usr/local/bin/steam-fex` — enabled by default on `main`):
+   - Uses `-no-cef-sandbox -cef-disable-gpu -cef-disable-gpu-compositing -nofriendsui -nochatui` (disables the Friends & Chat webhelper process while keeping full GL/Vulkan thunks active for games).
+2. **Inside Steam Settings (after login — biggest speedup):**
+   - **Settings → Library:** enable **Low Bandwidth Mode**, **Low Performance Mode**, and **Disable Community Content**.
+   - **View → Small Mode:** switches to the compact game list (~70% less RAM, much snappier UI; Steam remembers this setting on subsequent launches).
+   - **Settings → Downloads:** disable **Shader Pre-Caching** if background CPU usage slows down the UI.
+3. **FEX-Emu (`~/.fex-emu/Config.json`):** keep default TSO settings (`SilentLog: "1"` is safe; relaxing TSO flags like `HalfBarrierTSOEnabled` / `VectorTSOEnabled=0` can cause `CSteamEngine::BMainLoop` stalls in `steamrt64` on FEX 2604).
 
 ---
 

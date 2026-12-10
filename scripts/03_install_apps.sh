@@ -48,11 +48,6 @@ sudo tee "$USER_HOME/.fex-emu/Config.json" > /dev/null << EOF
   "Config": {
     "RootFS": "default.erofs",
     "ThunkConfig": "/home/$DEVICE_USER/.fex-emu/thunks.json",
-    "Multiblock": "1",
-    "HalfBarrierTSOEnabled": "1",
-    "VectorTSOEnabled": "0",
-    "MemcpySetTSOEnabled": "0",
-    "X87ReducedPrecision": "1",
     "SilentLog": "1"
   }
 }
@@ -74,11 +69,7 @@ export PATH="/opt/steam-launcher/usr/bin:$PATH"
 export STEAMSCRIPT="/opt/steam-launcher/usr/bin/steam"
 export STEAM_DISABLE_GPU_SANDBOX=1
 export MESA_VK_WSI_PRESENT_MODE=mailbox
-EXTRA_ARGS=()
-if [ $# -eq 0 ]; then
-  EXTRA_ARGS+=("steam://open/minigameslist")
-fi
-exec FEXInterpreter /usr/bin/bash -c 'exec /opt/steam-launcher/usr/bin/steam -no-cef-sandbox -cef-disable-gpu -cef-disable-gpu-compositing -nofriendsui -nochatui -noverifyfiles "$@"' -- "${EXTRA_ARGS[@]}" "$@"
+exec FEXInterpreter /usr/bin/bash -c "exec /opt/steam-launcher/usr/bin/steam -no-cef-sandbox -cef-disable-gpu -cef-disable-gpu-compositing -nofriendsui -nochatui \"\$@\"" -- "$@"
 EOF
 sudo chmod +x "$ROOTFS/usr/local/bin/steam-fex"
 
