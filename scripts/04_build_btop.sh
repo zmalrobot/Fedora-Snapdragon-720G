@@ -9,6 +9,9 @@ BTOP_SRC="$SRC/btop"
 echo "=== [04] Cloning & building zmalrobot/btop (miatoll-joyeuse, Adreno 618 GPU support) ==="
 if [ ! -d "$BTOP_SRC/.git" ]; then
   git clone --depth 1 -b miatoll-joyeuse https://github.com/zmalrobot/btop.git "$BTOP_SRC"
+else
+  git -C "$BTOP_SRC" fetch --depth 1 origin miatoll-joyeuse
+  git -C "$BTOP_SRC" reset --hard origin/miatoll-joyeuse
 fi
 
 sudo podman run --rm --privileged --arch=arm64 \

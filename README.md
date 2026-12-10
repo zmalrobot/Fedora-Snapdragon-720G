@@ -37,9 +37,9 @@ See [docs/HARDWARE.md](docs/HARDWARE.md) for detailed technical notes and key le
 
 ## Quick Start
 
-### Option 1: Flash Pre-Built Release (`v1.0.0`)
+### Option 1: Flash Pre-Built Release (`v1.0.1`)
 
-Download all assets from the [**v1.0.0 GitHub Release**](https://github.com/zmalrobot/Fedora-Snapdragon-720G/releases/tag/v1.0.0) into a single directory, verify checksums, put your unlocked Redmi Note 9 Pro (`joyeuse`, Huaxing panel) into **Fastboot mode** (`Vol Down + Power`), and run:
+Download all assets from the [**v1.0.1 GitHub Release**](https://github.com/zmalrobot/Fedora-Snapdragon-720G/releases/tag/v1.0.1) into a single directory, verify checksums, put your unlocked Redmi Note 9 Pro (`joyeuse`, Huaxing panel) into **Fastboot mode** (`Vol Down + Power`), and run:
 
 ```bash
 sha256sum -c SHA256SUMS

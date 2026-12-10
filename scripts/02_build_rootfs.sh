@@ -47,6 +47,9 @@ sudo podman run --rm --privileged --arch=arm64 \
       qmlkonsole konsole spectacle chromium hardinfo2 udisks2 \
       fex-emu fex-emu-thunks fex-emu-rootfs-fedora erofs-fuse binutils
 
+    # Remove binfmt-dispatcher so FEX-x86 / FEX-x86_64 binfmt_misc routes directly to FEXInterpreter (required for Steam)
+    rpm --root=/target -e --nodeps binfmt-dispatcher 2>/dev/null || true
+
     echo "RedmiNote9Pro-Fedora" > /target/etc/hostname
     cat << "EOF" > /target/etc/hosts
 127.0.0.1   localhost localhost.localdomain RedmiNote9Pro-Fedora
@@ -173,7 +176,7 @@ sudo mkdir -p \
   "$ROOTFS/etc/systemd/system/graphical.target.wants" \
   "$ROOTFS/etc/systemd/system/sysinit.target.wants"
 
-for svc in sshd NetworkManager ModemManager bluetooth rmtfs tqftpserv usb-rndis resize-rootfs qcom-remoteproc-start; do
+for svc in sshd NetworkManager ModemManager bluetooth udisks2 rmtfs tqftpserv usb-rndis resize-rootfs qcom-remoteproc-start; do
   if [ -f "$ROOTFS/usr/lib/systemd/system/${svc}.service" ]; then
     sudo ln -sf "/usr/lib/systemd/system/${svc}.service" "$ROOTFS/etc/systemd/system/multi-user.target.wants/${svc}.service"
   elif [ -f "$ROOTFS/etc/systemd/system/${svc}.service" ]; then
@@ -226,7 +229,34 @@ if [ -n "$SSH_PUBKEY_FILE" ] && [ -f "$SSH_PUBKEY_FILE" ]; then
 fi
 sudo chmod 700 "$USER_HOME/.ssh"
 
-# Plasma Mobile 6.8.4 KWin & Folio Home defaults
+# 1-tap Screen Rotation toggle (workaround until SM7125 hexagonrpc sensor writes are supported)
+sudo tee "$ROOTFS/usr/local/bin/toggle-rotation" > /dev/null << 'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+STATE_FILE="${XDG_RUNTIME_DIR:-/tmp}/dsi1_rotation"
+CUR=$(cat "$STATE_FILE" 2>/dev/null || echo normal)
+if [ "$CUR" = "normal" ]; then
+  kscreen-doctor output.DSI-1.rotation.left
+  echo left > "$STATE_FILE"
+else
+  kscreen-doctor output.DSI-1.rotation.normal
+  echo normal > "$STATE_FILE"
+fi
+EOF
+sudo chmod +x "$ROOTFS/usr/local/bin/toggle-rotation"
+
+sudo tee "$ROOTFS/usr/share/applications/toggle-rotation.desktop" > /dev/null << 'EOF'
+[Desktop Entry]
+Type=Application
+Name=Rotate Screen
+Comment=Toggle Portrait / Landscape orientation on DSI-1
+Exec=/usr/local/bin/toggle-rotation
+Icon=object-rotate-right
+Categories=Utility;Settings;
+Terminal=false
+EOF
+
+# Plasma Mobile 6.8.4 KWin & Folio Home defaults (with Android-style 4x2 KClock widget)
 sudo tee "$USER_HOME/.config/kwinrc" > /dev/null << 'EOF'
 [ScreenEdges]
 TouchTarget=36
@@ -235,6 +265,25 @@ EOF
 sudo tee "$USER_HOME/.config/kdeglobals" > /dev/null << 'EOF'
 [KDE]
 AnimationDurationFactor=0.5
+EOF
+
+sudo tee "$USER_HOME/.config/plasma-org.kde.plasma.mobileshell-appletsrc" > /dev/null << 'EOF'
+[Containments][6]
+activityId=
+formfactor=0
+immutability=1
+lastScreen=0
+location=0
+plugin=org.kde.plasma.mobileshell.homescreen.folio
+wallpaperplugin=org.kde.image
+
+[Containments][6][Applets][20]
+immutability=1
+plugin=org.kde.plasma.kclock_1x2
+
+[Containments][6][Folio]
+favorites=[{"type":"application","storageId":"org.kde.plasma.dialer.desktop"},{"type":"application","storageId":"org.kde.spacebar.desktop"},{"type":"application","storageId":"chromium-browser.desktop"},{"type":"application","storageId":"systemsettings.desktop"}]
+pages=[[{"type":"widget","id":20,"gridWidth":4,"gridHeight":2,"row":0,"column":0},{"type":"application","storageId":"org.kde.dolphin.desktop","row":2,"column":0},{"type":"application","storageId":"org.kde.qmlkonsole.desktop","row":2,"column":1},{"type":"application","storageId":"org.kde.plasma.camera.desktop","row":2,"column":2},{"type":"application","storageId":"org.kde.kcalc.desktop","row":2,"column":3},{"type":"application","storageId":"com.github.th-ch.youtube-music.desktop","row":3,"column":0},{"type":"application","storageId":"code.desktop","row":3,"column":1},{"type":"application","storageId":"steam-fex.desktop","row":3,"column":2},{"type":"application","storageId":"btop.desktop","row":3,"column":3},{"type":"application","storageId":"hardinfo2.desktop","row":4,"column":0},{"type":"application","storageId":"toggle-rotation.desktop","row":4,"column":1},{"type":"application","storageId":"org.kde.discover.desktop","row":4,"column":2}]]
 EOF
 
 sudo chown -R 1000:1000 "$USER_HOME/.config" "$USER_HOME/.ssh"
