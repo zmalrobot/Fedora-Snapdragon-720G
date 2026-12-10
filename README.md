@@ -8,9 +8,9 @@ Unlike Halium/Android-container ports, this project boots a **100% mainline Linu
 
 ## Screenshots (Captured on Device)
 
-| KDE Plasma Mobile 6.8.4 (App Drawer) | Fedora 44 + Kernel 6.14.7 + Vulkan Turnip Adreno 618 |
-| :---: | :---: |
-| <img src="docs/screenshots/app-drawer.png" width="320" alt="KDE Plasma Mobile 6.8.4 App Drawer on Redmi Note 9 Pro" /> | <img src="docs/screenshots/fastfetch-vulkan.png" width="320" alt="Fastfetch and Vulkan Turnip Adreno 618 on Fedora 44" /> |
+| KDE Plasma Mobile 6.8.4 (App Drawer) | Fedora 44 + Kernel 6.14.7 + Vulkan Turnip | Steam x86_64 via FEX-Emu |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/app-drawer.png" width="240" alt="KDE Plasma Mobile 6.8.4 App Drawer on Redmi Note 9 Pro" /> | <img src="docs/screenshots/fastfetch-vulkan.png" width="240" alt="Fastfetch and Vulkan Turnip Adreno 618 on Fedora 44" /> | <img src="docs/screenshots/steam-login.png" width="240" alt="Steam Login running on Fedora 44 via FEX-Emu" /> |
 
 ---
 

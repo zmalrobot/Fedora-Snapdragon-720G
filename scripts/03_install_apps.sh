@@ -35,12 +35,19 @@ sudo ln -sf /usr/share/dotnet/dotnet "$ROOTFS/usr/local/bin/dotnet"
 # 4. Steam via FEX-Emu (extract official steam.deb launcher + default.erofs)
 echo "-> Configuring FEX-Emu + official Steam launcher..."
 sudo mkdir -p "$USER_HOME/.fex-emu"
-sudo tee "$USER_HOME/.fex-emu/Config.json" > /dev/null << 'EOF'
+sudo tee "$USER_HOME/.fex-emu/thunks.json" > /dev/null << 'EOF'
+{
+  "ThunksDB": {
+    "GL": 1,
+    "Vulkan": 1
+  }
+}
+EOF
+sudo tee "$USER_HOME/.fex-emu/Config.json" > /dev/null << EOF
 {
   "Config": {
     "RootFS": "default.erofs",
-    "ThunkHostLibs": "/usr/lib64/fex-emu/HostThunks",
-    "ThunkGuestLibs": "/usr/share/fex-emu/GuestThunks"
+    "ThunkConfig": "/home/$DEVICE_USER/.fex-emu/thunks.json"
   }
 }
 EOF
@@ -61,7 +68,7 @@ export PATH="/opt/steam-launcher/usr/bin:$PATH"
 export STEAMSCRIPT="/opt/steam-launcher/usr/bin/steam"
 export STEAM_DISABLE_GPU_SANDBOX=1
 export MESA_VK_WSI_PRESENT_MODE=mailbox
-exec FEXInterpreter /usr/bin/bash -c "exec /opt/steam-launcher/usr/bin/steam -no-cef-sandbox \"\$@\"" -- "$@"
+exec FEXInterpreter /usr/bin/bash -c "exec /opt/steam-launcher/usr/bin/steam -no-cef-sandbox -cef-disable-gpu -cef-disable-gpu-compositing \"\$@\"" -- "$@"
 EOF
 sudo chmod +x "$ROOTFS/usr/local/bin/steam-fex"
 
