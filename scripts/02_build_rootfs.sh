@@ -44,7 +44,7 @@ sudo podman run --rm --privileged --arch=arm64 \
       dolphin kate kcalc okular ark elisa-player plasma-discover plasma-discover-flatpak \
       maliit-keyboard breeze-wallpaper plasma-pa plasma-nm bluedevil kscreen polkit-kde \
       qmlkonsole konsole spectacle chromium \
-      fex-emu fex-emu-rootfs-fedora erofs-fuse binutils
+      fex-emu fex-emu-thunks fex-emu-rootfs-fedora erofs-fuse binutils
 
     echo "RedmiNote9Pro-Fedora" > /target/etc/hostname
     cat << "EOF" > /target/etc/hosts
