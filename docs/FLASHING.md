@@ -41,7 +41,7 @@
   ip -br link
   sudo ip addr replace 10.15.19.100/24 dev <USB_IFACE>
   sudo ip link set <USB_IFACE> up
-  ssh simone@10.15.19.82   # or your custom DEVICE_USER
+  ssh fedora@10.15.19.82   # or your custom DEVICE_USER
   ```
 - **Change default password immediately:**
   ```bash

@@ -49,7 +49,7 @@ chmod +x flash_fedora.sh
 
 `flash_fedora.sh` automatically reassembles `rootfs-sparse.img` from the split `zstd` chunks, checks `product=joyeuse`, erases Android's conflicting `dtbo`, flashes **only `boot` and `userdata`**, and reboots into Fedora 44.
 
-- **Default credentials (release image):** user `simone`, password / PIN `1234` (sudo enabled; **change immediately** after login with `passwd`).
+- **Default credentials (public build):** user `fedora`, password / PIN `1234` (sudo enabled; **change immediately** after login with `passwd`; customizable via `DEVICE_USER` / `DEVICE_PASS`).
 - **USB emergency SSH:** `10.15.19.82` (configure host USB interface to `10.15.19.100/24`).
 
 See [docs/FLASHING.md](docs/FLASHING.md) for prerequisites, panel detection (`huaxing` vs `tianma`), and 100% reversible rollback to MIUI/Android.
