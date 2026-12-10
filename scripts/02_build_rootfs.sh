@@ -43,7 +43,7 @@ sudo podman run --rm --privileged --arch=arm64 \
       plasma-dialer spacebar plasma-phonebook kclock calindori kweather \
       dolphin kate kcalc okular ark elisa-player plasma-discover plasma-discover-flatpak \
       maliit-keyboard breeze-wallpaper plasma-pa plasma-nm bluedevil kscreen polkit-kde \
-      qmlkonsole konsole spectacle chromium \
+      qmlkonsole konsole spectacle chromium vkmark hardinfo2 \
       fex-emu fex-emu-thunks fex-emu-rootfs-fedora erofs-fuse binutils
 
     echo "RedmiNote9Pro-Fedora" > /target/etc/hostname
