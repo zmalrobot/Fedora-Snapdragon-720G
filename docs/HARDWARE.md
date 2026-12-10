@@ -26,3 +26,11 @@ This document summarizes the key mainline Linux 6.14.7 & Fedora 44 findings veri
 - **`systemd-pam` is mandatory** in minimal Fedora installroots: without `/usr/lib64/security/pam_systemd.so`, `systemd-logind` does not open `seat0` or create `/run/user/1000`, causing `kwin_wayland_wrapper` to abort with `SIGABRT`.
 - **Folio 6.8.4 Home JSON format** inside `[Containments][<id>][Folio]` uses lowercase `favorites=` and `pages=` with flat JSON objects (`{"type":"application","storageId":"...","row":0,"column":0}`).
 - Setting `[ScreenEdges] TouchTarget=36` in `~/.config/kwinrc` improves edge-swipe reliability on the 1080×2400 high-DPI screen.
+
+## 6. Hardware Sensors & Native Auto-Rotation (`hexagonrpcd` + `libssc` + `iio-sensor-proxy`)
+- On SM7125 (`joyeuse`), accelerometer (`lsm6ds3c`), ambient light, proximity (`stk3x3x`), and compass (`ak0991x`) run on the ADSP via Qualcomm SSC (`hexagonrpcd` + `libssc` + `iio-sensor-proxy 3.9` with `-Dssc-support=enabled`).
+- **Four mainline caveats resolved:**
+  1. `hexagonrpcd` needs `socinfo/{hw_platform=IDP, soc_id=443, ...}` because mainline sysfs lacks `hw_platform`.
+  2. `sns_reg.conf` sets `output=/mnt/vendor/persist/sensors/registry/registry/registry` and `sensors/config/` is kept empty so the ADSP reads the prebuilt read-only registry from `persist` without attempting to write `temp.json`.
+  3. `/etc/udev/rules.d/61-sensor-miatoll.rules` sets `ACCEL_MOUNT_MATRIX="-1, 0, 0; 0, -1, 0; 0, 0, 1"` on `/dev/fastrpc-adsp` to correct the 180° X/Y physical mount orientation.
+  4. `sddm.service` waits for `iio-sensor-proxy.service` (with `ExecStartPost=/bin/sleep 2`) so `kwin_wayland` never races `ClaimAccelerometer` before SSC discovery completes.

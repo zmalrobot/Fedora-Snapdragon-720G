@@ -29,7 +29,7 @@ Unlike Halium/Android-container ports, this project boots a **100% mainline Linu
 | **USB Emergency Network** | Working | Built-in `g_ether` (`usb0` at `10.15.19.82/24`) + `sshd` enabled by default |
 | **Storage & ZRAM** | Working | Auto-expands ext4 to full `userdata` (~103 GiB) on first boot + 5.5 GiB ZRAM |
 | **x86_64 Emulation (Steam)** | Working | `FEX-Emu 2604` + `fex-emu-rootfs-fedora` + Mesa Turnip Vulkan thunks |
-| **Auto-Rotation (SSC)** | Experimental | `libssc` + `iio-sensor-proxy` (`-Dssc-support=enabled`) + `hexagonrpcd` (requires vendor `/dsp/adsp` blobs) |
+| **Sensors & Auto-Rotation** | Working | Accelerometer, ambient light, proximity & compass (`hexagonrpcd` + `libssc` + `iio-sensor-proxy 3.9`, auto-init from `persist` + calibrated `ACCEL_MOUNT_MATRIX`) |
 
 See [docs/HARDWARE.md](docs/HARDWARE.md) for detailed technical notes and key lessons learned.
 
@@ -37,9 +37,9 @@ See [docs/HARDWARE.md](docs/HARDWARE.md) for detailed technical notes and key le
 
 ## Quick Start
 
-### Option 1: Flash Pre-Built Release (`v1.0.1`)
+### Option 1: Flash Pre-Built Release (`v1.0.3`)
 
-Download all assets from the [**v1.0.1 GitHub Release**](https://github.com/zmalrobot/Fedora-Snapdragon-720G/releases/tag/v1.0.1) into a single directory, verify checksums, put your unlocked Redmi Note 9 Pro (`joyeuse`, Huaxing panel) into **Fastboot mode** (`Vol Down + Power`), and run:
+Download all assets from the [**v1.0.3 GitHub Release**](https://github.com/zmalrobot/Fedora-Snapdragon-720G/releases/tag/v1.0.3) into a single directory, verify checksums, put your unlocked Redmi Note 9 Pro (`joyeuse`, Huaxing panel) into **Fastboot mode** (`Vol Down + Power`), and run:
 
 ```bash
 sha256sum -c SHA256SUMS

@@ -66,6 +66,8 @@ EOF
       echo \"root:$DEVICE_PASS\" | chpasswd
       echo \"%wheel ALL=(ALL) ALL\" > /etc/sudoers.d/10-wheel
       chmod 440 /etc/sudoers.d/10-wheel
+      getent group fastrpc >/dev/null 2>&1 || groupadd -r fastrpc
+      id fastrpc >/dev/null 2>&1 || useradd -r -g fastrpc -s /sbin/nologin -d /usr/share/qcom fastrpc
     "
   '
 
@@ -101,6 +103,140 @@ sudo podman run --rm --privileged --arch=arm64 \
     cd /src && make clean && make -j"$(nproc)"
     make prefix=/usr/local DESTDIR=/target install
   '
+
+echo "=== [02] Building & installing hexagonrpc, libssc, and iio-sensor-proxy (SSC sensors, aarch64) ==="
+[ -d "$SRC/hexagonrpc/.git" ] || git clone --depth 1 https://github.com/linux-msm/hexagonrpc.git "$SRC/hexagonrpc"
+[ -d "$SRC/libssc/.git" ] || git clone --depth 1 https://codeberg.org/DylanVanAssche/libssc.git "$SRC/libssc"
+[ -d "$SRC/iio-sensor-proxy/.git" ] || git clone --depth 1 https://gitlab.freedesktop.org/hadess/iio-sensor-proxy.git "$SRC/iio-sensor-proxy"
+
+sudo podman run --rm --privileged --arch=arm64 \
+  -v "$SRC/hexagonrpc":/src-hex:Z \
+  -v "$SRC/libssc":/src-ssc:Z \
+  -v "$SRC/iio-sensor-proxy":/src-iio:Z \
+  -v "$ROOTFS":/target:Z \
+  registry.fedoraproject.org/fedora:44 \
+  /bin/bash -euc '
+    dnf5 -y install gcc gcc-c++ meson ninja-build pkgconf-pkg-config cmake \
+      json-c-devel glib2-devel libgudev-devel libqmi-devel libqrtr-glib-devel \
+      polkit-devel gtk-doc systemd-devel systemd-udev protobuf-c-devel python3-devel
+
+    cd /src-hex && rm -rf build && meson setup build --prefix=/usr --libdir=/usr/lib64
+    ninja -C build && DESTDIR=/target ninja -C build install && ninja -C build install
+    mkdir -p /target/usr/lib/systemd/system
+    cp -af /target/usr/lib64/systemd/system/hexagonrpcd*.service /target/usr/lib/systemd/system/ 2>/dev/null || true
+
+    cd /src-ssc && rm -rf build && meson setup build --prefix=/usr --libdir=/usr/lib64
+    ninja -C build && DESTDIR=/target ninja -C build install && ninja -C build install
+
+    cd /src-iio && rm -rf build && meson setup build --prefix=/usr --libexecdir=/usr/libexec --sysconfdir=/etc \
+      -Dssc-support=enabled -Dtests=false -Dgtk_doc=false
+    ninja -C build && DESTDIR=/target ninja -C build install
+  '
+
+# Fix hexagonrpcd systemd units to use joyeuse root and wait for /dev/fastrpc-adsp + persist sensors init
+sudo mkdir -p \
+  "$ROOTFS/etc/systemd/system/hexagonrpcd-adsp-rootpd.service.d" \
+  "$ROOTFS/etc/systemd/system/hexagonrpcd-adsp-sensorspd.service.d" \
+  "$ROOTFS/etc/systemd/system/iio-sensor-proxy.service.d" \
+  "$ROOTFS/etc/systemd/system/sddm.service.d" \
+  "$ROOTFS/etc/udev/rules.d" \
+  "$ROOTFS/usr/share/qcom/sm7125/xiaomi/joyeuse"
+
+for svc in hexagonrpcd-adsp-rootpd.service hexagonrpcd-adsp-sensorspd.service; do
+  EXTRA_FLAG=""
+  [ "$svc" = "hexagonrpcd-adsp-sensorspd.service" ] && EXTRA_FLAG="-s "
+  sudo tee "$ROOTFS/etc/systemd/system/${svc}.d/10-wait-adsp.conf" > /dev/null << EOF
+[Unit]
+After=qcom-remoteproc-start.service miatoll-sensors-init.service
+Wants=qcom-remoteproc-start.service miatoll-sensors-init.service
+ConditionPathExists=
+[Service]
+ExecStart=
+ExecStart=/usr/bin/hexagonrpcd -f /dev/fastrpc-adsp -d adsp ${EXTRA_FLAG}-R /usr/share/qcom/sm7125/xiaomi/joyeuse
+ExecStartPre=/bin/sh -c 'for i in \$(seq 1 30); do [ -e /dev/fastrpc-adsp ] && exit 0; sleep 0.5; done; exit 1'
+EOF
+done
+
+sudo tee "$ROOTFS/etc/systemd/system/iio-sensor-proxy.service.d/10-after-hexagon.conf" > /dev/null << 'EOF'
+[Unit]
+After=hexagonrpcd-adsp-sensorspd.service
+Wants=hexagonrpcd-adsp-sensorspd.service
+
+[Service]
+ExecStartPost=/bin/sleep 2
+EOF
+
+sudo tee "$ROOTFS/etc/systemd/system/sddm.service.d/10-wait-sensors.conf" > /dev/null << 'EOF'
+[Unit]
+After=iio-sensor-proxy.service hexagonrpcd-adsp-sensorspd.service
+Wants=iio-sensor-proxy.service
+EOF
+
+sudo tee "$ROOTFS/etc/udev/rules.d/80-fastrpc.rules" > /dev/null << 'EOF'
+SUBSYSTEM=="misc", KERNEL=="fastrpc-*", GROUP="fastrpc", MODE="0660"
+EOF
+sudo tee "$ROOTFS/etc/udev/rules.d/81-miatoll-ssc.rules" > /dev/null << 'EOF'
+SUBSYSTEM=="misc", KERNEL=="fastrpc-adsp*", ENV{IIO_SENSOR_PROXY_TYPE}+="ssc-accel ssc-light ssc-compass ssc-proximity"
+EOF
+sudo tee "$ROOTFS/etc/udev/rules.d/61-sensor-miatoll.rules" > /dev/null << 'EOF'
+ACTION=="add|change", SUBSYSTEM=="misc", KERNEL=="fastrpc-adsp", ENV{ACCEL_MOUNT_MATRIX}="-1, 0, 0; 0, -1, 0; 0, 0, 1"
+EOF
+
+# First-boot sensor calibration extractor (reads device's own /persist/sensors read-only; zero proprietary blobs in image)
+sudo tee "$ROOTFS/usr/local/sbin/init-miatoll-sensors.sh" > /dev/null << 'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+BASE="/usr/share/qcom/sm7125/xiaomi/joyeuse"
+mkdir -p "$BASE/socinfo" "$BASE/sensors/config" "$BASE/sensors/registry"
+echo IDP > "$BASE/socinfo/hw_platform"
+echo 443 > "$BASE/socinfo/soc_id"
+echo 1.1 > "$BASE/socinfo/revision"
+echo 0 > "$BASE/socinfo/platform_subtype"
+echo 0 > "$BASE/socinfo/platform_subtype_id"
+echo 65536 > "$BASE/socinfo/platform_version"
+
+if [ -e /dev/disk/by-partlabel/persist ] && [ ! -f "$BASE/sensors/registry/sns_reg_version" ]; then
+  MNT=$(mktemp -d)
+  if mount -o ro /dev/disk/by-partlabel/persist "$MNT" 2>/dev/null; then
+    [ -d "$MNT/sensors" ] && cp -a "$MNT/sensors/"* "$BASE/sensors/" 2>/dev/null || true
+    umount "$MNT" || true
+  fi
+  rmdir "$MNT" || true
+fi
+
+# Keep sensors/config empty so ADSP uses the prebuilt read-only registry without writing temp.json
+rm -rf "$BASE/sensors/config"
+mkdir -p "$BASE/sensors/config"
+cat > "$BASE/sensors/sns_reg.conf" << 'CONF'
+version=1
+file=hw_platform=/sys/devices/soc0/hw_platform
+file=platform_subtype=/sys/devices/soc0/platform_subtype
+file=platform_subtype_id=/sys/devices/soc0/platform_subtype_id
+file=platform_version=/sys/devices/soc0/platform_version
+file=soc_id=/sys/devices/soc0/soc_id
+file=revision=/sys/devices/soc0/revision
+file=output=/mnt/vendor/persist/sensors/registry/registry/registry
+property=persist.vendor.sensors.enable.property=/mnt/vendor/persist/sensors/registry/registry/file1
+property=persist.vendor.sensors.enable.property1=/mnt/vendor/persist/sensors/registry/registry/file2
+CONF
+chown -R fastrpc:fastrpc "$BASE"
+EOF
+sudo chmod +x "$ROOTFS/usr/local/sbin/init-miatoll-sensors.sh"
+
+sudo tee "$ROOTFS/etc/systemd/system/miatoll-sensors-init.service" > /dev/null << 'EOF'
+[Unit]
+Description=Initialize Xiaomi miatoll sensor registry from read-only persist partition
+After=local-fs.target
+ConditionPathExists=!/usr/share/qcom/sm7125/xiaomi/joyeuse/sensors/sns_reg.conf
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/init-miatoll-sensors.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+EOF
 
 echo "=== [02] Configuring SDDM autologin, services, USB RNDIS, and Folio Home ==="
 sudo mkdir -p "$ROOTFS/etc/sddm.conf.d"
@@ -176,7 +312,7 @@ sudo mkdir -p \
   "$ROOTFS/etc/systemd/system/graphical.target.wants" \
   "$ROOTFS/etc/systemd/system/sysinit.target.wants"
 
-for svc in sshd NetworkManager ModemManager bluetooth udisks2 rmtfs tqftpserv usb-rndis resize-rootfs qcom-remoteproc-start; do
+for svc in sshd NetworkManager ModemManager bluetooth udisks2 rmtfs tqftpserv usb-rndis resize-rootfs qcom-remoteproc-start miatoll-sensors-init hexagonrpcd-adsp-rootpd hexagonrpcd-adsp-sensorspd iio-sensor-proxy; do
   if [ -f "$ROOTFS/usr/lib/systemd/system/${svc}.service" ]; then
     sudo ln -sf "/usr/lib/systemd/system/${svc}.service" "$ROOTFS/etc/systemd/system/multi-user.target.wants/${svc}.service"
   elif [ -f "$ROOTFS/etc/systemd/system/${svc}.service" ]; then
@@ -256,8 +392,11 @@ Categories=Utility;Settings;
 Terminal=false
 EOF
 
-# Plasma Mobile 6.8.4 KWin & Folio Home defaults (with Android-style 4x2 KClock widget)
+# Plasma Mobile 6.8.4 KWin & Folio Home defaults (with Android-style 4x2 KClock widget + auto-rotate)
 sudo tee "$USER_HOME/.config/kwinrc" > /dev/null << 'EOF'
+[Input]
+TabletMode=on
+
 [ScreenEdges]
 TouchTarget=36
 EOF
