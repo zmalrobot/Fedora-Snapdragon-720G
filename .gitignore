@@ -1,0 +1,19 @@
+# Build artifacts & downloaded sources (never commit proprietary blobs or images)
+src/
+rootfs/
+out/
+*.img
+*.img.zst
+*.img.zst.part*
+*.rpm
+*.deb
+*.tar.gz
+*.tar.xz
+*.zip
+*.bin
+*.mbn
+*.fw
+*.tlv
+*.nmconnection
+authorized_keys
+.DS_Store
