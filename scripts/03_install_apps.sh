@@ -32,13 +32,13 @@ sudo "$DL/dotnet-install.sh" --channel 10.0 --architecture arm64 --install-dir "
 sudo "$DL/dotnet-install.sh" --channel 11.0 --architecture arm64 --install-dir "$ROOTFS/usr/share/dotnet" || true
 sudo ln -sf /usr/share/dotnet/dotnet "$ROOTFS/usr/local/bin/dotnet"
 
-# 4. Steam via FEX-Emu wrapper + desktop entry
-echo "-> Configuring FEX-Emu + steam-fex launcher..."
+# 4. Steam via FEX-Emu (extract official steam.deb launcher + default.erofs)
+echo "-> Configuring FEX-Emu + official Steam launcher..."
 sudo mkdir -p "$USER_HOME/.fex-emu"
 sudo tee "$USER_HOME/.fex-emu/Config.json" > /dev/null << 'EOF'
 {
   "Config": {
-    "RootFS": "Fedora_44",
+    "RootFS": "default.erofs",
     "ThunkHostLibs": "/usr/lib64/fex-emu/HostThunks",
     "ThunkGuestLibs": "/usr/share/fex-emu/GuestThunks"
   }
@@ -46,11 +46,22 @@ sudo tee "$USER_HOME/.fex-emu/Config.json" > /dev/null << 'EOF'
 EOF
 sudo chown -R 1000:1000 "$USER_HOME/.fex-emu"
 
+curl -fsSL -o "$DL/steam.deb" "https://cdn.fastly.steamstatic.com/client/installer/steam.deb"
+mkdir -p "$DL/steam-extract"
+(cd "$DL/steam-extract" && ar x "$DL/steam.deb")
+sudo mkdir -p "$ROOTFS/opt/steam-launcher"
+sudo tar xf "$DL/steam-extract"/data.tar.* -C "$ROOTFS/opt/steam-launcher"
+rm -rf "$DL/steam-extract"
+
 sudo tee "$ROOTFS/usr/local/bin/steam-fex" > /dev/null << 'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
-export FEX_ROOTFS="${FEX_ROOTFS:-Fedora_44}"
-exec FEXBash -c 'steam "$@"' -- "$@"
+cd "$HOME"
+export PATH="/opt/steam-launcher/usr/bin:$PATH"
+export STEAMSCRIPT="/opt/steam-launcher/usr/bin/steam"
+export STEAM_DISABLE_GPU_SANDBOX=1
+export MESA_VK_WSI_PRESENT_MODE=mailbox
+exec FEXInterpreter /usr/bin/bash -c "exec /opt/steam-launcher/usr/bin/steam -no-cef-sandbox \"\$@\"" -- "$@"
 EOF
 sudo chmod +x "$ROOTFS/usr/local/bin/steam-fex"
 
