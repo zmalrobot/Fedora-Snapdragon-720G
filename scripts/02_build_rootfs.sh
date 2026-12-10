@@ -40,7 +40,8 @@ sudo podman run --rm --privileged --arch=arm64 \
       procps-ng psmisc usbutils pciutils which ca-certificates dbus-daemon \
       mesa-dri-drivers mesa-vulkan-drivers vulkan-loader vulkan-tools mesa-demos egl-wayland \
       plasma-mobile kwin-wayland sddm sddm-wayland-plasma \
-      plasma-dialer spacebar plasma-phonebook kclock calindori kweather \
+      plasma-dialer spacebar plasma-phonebook plasma-camera kclock calindori kweather \
+      libcamera libcamera-ipa libcamera-gstreamer pipewire-plugin-libcamera \
       dolphin kate kcalc okular ark elisa-player plasma-discover plasma-discover-flatpak \
       maliit-keyboard breeze-wallpaper plasma-pa plasma-nm bluedevil kscreen polkit-kde \
       qmlkonsole konsole spectacle chromium hardinfo2 udisks2 \
